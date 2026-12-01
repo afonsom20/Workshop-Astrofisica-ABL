@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Streamlit (local secrets, never commit)
+.streamlit/secrets.toml
+
+# Windows / OneDrive / macOS
+desktop.ini
+Thumbs.db
+.DS_Store
