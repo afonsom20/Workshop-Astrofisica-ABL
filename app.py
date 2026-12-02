@@ -22,6 +22,17 @@ TELESCOPES = {
 
 PLANETS = ["Geras b", "Glaucus c", "Krypton b", "Medea c", "Minerva b"]
 
+# Códigos de acesso: um por observação (planeta + telescópio).
+# Regra: posição no alfabeto das 3 primeiras letras do planeta + código do
+# telescópio (HST 11, ELT 22, JWST 33). Ex.: Glaucus c, HST -> 7 12 1 11 -> 712111
+CODES = {
+    "751811": ("Geras b", "HST"),     "751822": ("Geras b", "ELT"),     "751833": ("Geras b", "JWST"),
+    "712111": ("Glaucus c", "HST"),   "712122": ("Glaucus c", "ELT"),   "712133": ("Glaucus c", "JWST"),
+    "11182511": ("Krypton b", "HST"), "11182522": ("Krypton b", "ELT"), "11182533": ("Krypton b", "JWST"),
+    "135411": ("Medea c", "HST"),     "135422": ("Medea c", "ELT"),     "135433": ("Medea c", "JWST"),
+    "1391411": ("Minerva b", "HST"),  "1391422": ("Minerva b", "ELT"),  "1391433": ("Minerva b", "JWST"),
+}
+
 # Todas as moléculas mostradas para cada planeta (ordem dos painéis).
 # O N2 dos ficheiros do PSG não é mostrado: não tem bandas nesta gama.
 MOLECULES = ["H2O", "CO2", "O2", "O3", "CH4", "NH3", "NO", "H2", "He"]
@@ -310,22 +321,50 @@ def keep_selection(key: str) -> None:
 for _key, _default in (("telescope", "HST"), ("planet", PLANETS[0])):
     st.session_state.setdefault(_key, _default)
     st.session_state.setdefault(f"_last_{_key}", _default)
+st.session_state.setdefault("unlocked", set())  # observações desbloqueadas nesta sessão
+
+
+def is_unlocked(planet: str, telescope: str) -> bool:
+    return (planet, telescope) in st.session_state.unlocked
+
+
+def try_code() -> None:
+    """Desbloqueia a observação do código introduzido e mostra-a."""
+    code = st.session_state.code.strip()
+    st.session_state.code = ""
+    st.session_state.code_error = code not in CODES
+    if code in CODES:
+        planet, telescope = CODES[code]
+        st.session_state.unlocked.add((planet, telescope))
+        for key, value in (("planet", planet), ("telescope", telescope)):
+            st.session_state[key] = value
+            st.session_state[f"_last_{key}"] = value
 
 col_tel, col_planet = st.columns([1, 2])
 with col_tel:
     telescope = st.segmented_control(
         "Telescópio", options=list(TELESCOPES), key="telescope",
         on_change=keep_selection, args=("telescope",),
+        format_func=lambda t: t if is_unlocked(st.session_state.planet, t) else f"🔒 {t}",
         help=" · ".join(f"{k}: {v}" for k, v in TELESCOPES.items()),
     )
 with col_planet:
     planet = st.pills(
         "Planeta", options=PLANETS, key="planet",
         on_change=keep_selection, args=("planet",),
+        format_func=lambda p: p if any(is_unlocked(p, t) for t in TELESCOPES) else f"🔒 {p}",
     )
 
 if not telescope or not planet:
     st.info("Escolhe um telescópio e um planeta.")
+    st.stop()
+
+if not is_unlocked(planet, telescope):
+    with st.form("code_form", border=False):
+        st.text_input(f"🔒 Código de acesso · {planet} ({telescope})", key="code", max_chars=10)
+        st.form_submit_button("Desbloquear", on_click=try_code)
+    if st.session_state.get("code_error"):
+        st.error("Código errado.")
     st.stop()
 
 col_mol, col_toggles = st.columns([3, 1], vertical_alignment="bottom")
