@@ -33,6 +33,9 @@ CODES = {
     "1391411": ("Minerva b", "HST"),  "1391422": ("Minerva b", "ELT"),  "1391433": ("Minerva b", "JWST"),
 }
 
+# Código geral: desbloqueia todas as observações. "batota" -> b2 a1 t20 o15 t20 a1
+MASTER_CODE = "212015201"
+
 # Todas as moléculas mostradas para cada planeta (ordem dos painéis).
 # O N2 dos ficheiros do PSG não é mostrado: não tem bandas nesta gama.
 MOLECULES = ["H2O", "CO2", "O2", "O3", "CH4", "NH3", "NO", "H2", "He"]
@@ -332,8 +335,10 @@ def try_code() -> None:
     """Desbloqueia a observação do código introduzido e mostra-a."""
     code = st.session_state.code.strip()
     st.session_state.code = ""
-    st.session_state.code_error = code not in CODES
-    if code in CODES:
+    st.session_state.code_error = code not in CODES and code != MASTER_CODE
+    if code == MASTER_CODE:
+        st.session_state.unlocked |= set(CODES.values())
+    elif code in CODES:
         planet, telescope = CODES[code]
         st.session_state.unlocked.add((planet, telescope))
         for key, value in (("planet", planet), ("telescope", telescope)):
